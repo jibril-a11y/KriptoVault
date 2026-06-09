@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CryptoVault — Enkripsi File (RSA &amp; Password)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <div class="wrapper">
+    <header>
+      <div class="logo">
+        <span class="lock-icon">
+          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#357e4a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+        </span>
+        <h1>CryptoVault</h1>
+      </div>
+      <div class="tagline">// enkripsi file di browser · tanpa server</div>
+      <div class="status-bar"><span class="status-dot"></span>Diproses 100% di Perangkat Anda</div>
+    </header>
+
+    <!-- ===== PEMILIH MODE ===== -->
+    <div class="mode-switch">
+      <div class="mode-btn violet active" data-mode="rsa" onclick="switchMode('rsa')">
+        <span class="mb-title"><span class="ic-label" data-icon="key" data-size="18"></span>Mode RSA</span>
+        <span class="mb-sub">Asimetris · Kunci Publik</span>
+      </div>
+      <div class="mode-btn" data-mode="pwd" onclick="switchMode('pwd')">
+        <span class="mb-title"><span class="ic-label" data-icon="lock" data-size="18"></span>Mode Password</span>
+        <span class="mb-sub">Simetris · AES-256</span>
+      </div>
+    </div>
+
+    <!-- =================================================================
+         SECTION: MODE RSA
+    ================================================================== -->
+    <div id="section-rsa">
+      <div class="tabs">
+        <button class="tab active" data-tab="keygen"  onclick="switchTab('rsa','keygen')">Buat Kunci</button>
+        <button class="tab"        data-tab="encrypt" onclick="switchTab('rsa','encrypt')">Enkripsi</button>
+        <button class="tab"        data-tab="decrypt" onclick="switchTab('rsa','decrypt')">Dekripsi</button>
+        <button class="tab"        data-tab="info"    onclick="switchTab('rsa','info')">Panduan</button>
+      </div>
+      <div class="card">
+
+        <!-- BUAT KUNCI -->
+        <div id="panel-rsa-keygen" class="panel active">
+          <div class="section-title">Buat Pasangan Kunci RSA</div>
+          <div class="section-sub">RSA pakai dua kunci: <b style="color:var(--accent)">kunci publik</b> untuk mengunci dan <b style="color:var(--accent2)">kunci privat</b> untuk membuka.</div>
+
+          <div class="section-label">Ukuran Kunci</div>
+          <div class="keysize-row">
+            <div class="keysize-opt" data-bits="1024" onclick="selectKeysize(1024)">
+              <div class="ks-bits">1024-bit</div><div class="ks-note">cepat · untuk latihan</div>
+            </div>
+            <div class="keysize-opt selected" data-bits="2048" onclick="selectKeysize(2048)">
+              <div class="ks-bits">2048-bit</div><div class="ks-note">standar industri</div>
+            </div>
+          </div>
+
+          <button class="btn-action btn-key" id="btn-gen" onclick="doGenerate()"><span class="ic-label" data-icon="key" data-size="18"></span>Generate Pasangan Kunci</button>
+
+          <div class="progress-wrap" id="prog-gen">
+            <div class="progress-label"><span id="prog-text-gen">Mencari bilangan prima...</span><span id="prog-pct-gen"></span></div>
+            <div class="progress-bar-bg"><div class="progress-bar-fill violet" id="prog-fill-gen" style="width:100%;animation:pulse 1s infinite;"></div></div>
+          </div>
+
+          <div class="key-out" id="key-out" style="display:none;">
+            <div class="key-box">
+              <div class="key-box-head">
+                <span class="kb-title pub"><span class="ic-label" data-icon="unlock" data-size="18"></span>Kunci Publik (boleh dibagikan)</span>
+                <div class="kb-actions">
+                  <button class="mini-btn" onclick="copyKey(event,'pub')">Copy</button>
+                  <button class="mini-btn" onclick="downloadKey('pub')">Download</button>
+                </div>
+              </div>
+              <pre id="pem-pub"></pre>
+            </div>
+            <div class="key-box">
+              <div class="key-box-head">
+                <span class="kb-title priv"><span class="ic-label" data-icon="lock" data-size="18"></span>Kunci Privat (RAHASIA — jangan dibagikan)</span>
+                <div class="kb-actions">
+                  <button class="mini-btn" onclick="copyKey(event,'priv')">Copy</button>
+                  <button class="mini-btn" onclick="downloadKey('priv')">Download</button>
+                </div>
+              </div>
+              <pre id="pem-priv"></pre>
+            </div>
+            <span class="math-toggle" onclick="toggleMath()">▸ Lihat angka di balik kunci</span>
+            <div class="math-box" id="math-box"></div>
+          </div>
+        </div>
+
+        <!-- RSA ENKRIPSI -->
+        <div id="panel-rsa-encrypt" class="panel">
+          <div class="section-title">Enkripsi File</div>
+          <div class="section-sub">Kunci file pakai <b style="color:var(--accent)">kunci publik</b>. Hasilnya cuma bisa dibuka pemilik kunci privat.</div>
+          <div class="method-info">
+            <span class="icon" data-icon="shield" data-size="24"></span>
+            <div><div class="mi-name">RSA + AES (Hybrid)</div>
+            <div class="mi-desc">RSA mengunci kunci AES, AES mengunci isi file. Persis cara HTTPS &amp; PGP.</div></div>
+            <span class="mi-tag">Kunci Publik</span>
+          </div>
+          <div class="section-label">Kunci Publik Penerima</div>
+          <textarea class="key-input" id="key-renc" placeholder="Tempel kunci publik di sini (atau buat dulu di tab 'Buat Kunci')..."></textarea>
+          <div class="section-label">File yang Akan Dienkripsi</div>
+          <div class="drop-zone" id="drop-renc" ondragover="handleDrag(event,'drop-renc')" ondragleave="handleDragLeave('drop-renc')" ondrop="handleDrop(event,'renc')">
+            <input type="file" id="file-renc" onchange="handleFile('renc')">
+            <div class="drop-icon" data-icon="upload" data-size="30"></div><div class="drop-title">Drag &amp; drop file ke sini</div>
+            <div class="drop-sub">atau klik untuk pilih · semua format didukung</div>
+          </div>
+          <div class="file-preview" id="preview-renc">
+            <div class="file-icon" id="file-icon-renc" data-icon="file" data-size="22"></div>
+            <div class="file-info"><div class="file-name" id="file-name-renc">—</div><div class="file-size" id="file-size-renc">—</div></div>
+            <button class="file-remove" onclick="clearFile('renc')" data-icon="x" data-size="16"></button>
+          </div>
+          <button class="btn-action btn-enc" id="btn-renc" onclick="doEncryptRSA()"><span class="ic-label" data-icon="lock" data-size="18"></span>Enkripsi &amp; Download</button>
+          <div class="progress-wrap" id="prog-renc">
+            <div class="progress-label"><span id="prog-text-renc">Memproses...</span><span id="prog-pct-renc">0%</span></div>
+            <div class="progress-bar-bg"><div class="progress-bar-fill" id="prog-fill-renc"></div></div>
+          </div>
+          <div class="result-box" id="result-renc"></div>
+        </div>
+
+        <!-- RSA DEKRIPSI -->
+        <div id="panel-rsa-decrypt" class="panel">
+          <div class="section-title">Dekripsi File</div>
+          <div class="section-sub">Buka file <b>.rsa</b> pakai <b style="color:var(--accent2)">kunci privat</b> kamu.</div>
+          <div class="section-label">Kunci Privat Kamu</div>
+          <textarea class="key-input" id="key-rdec" placeholder="Tempel kunci privat di sini..."></textarea>
+          <div class="section-label">File Terenkripsi (.rsa)</div>
+          <div class="drop-zone" id="drop-rdec" ondragover="handleDrag(event,'drop-rdec')" ondragleave="handleDragLeave('drop-rdec')" ondrop="handleDrop(event,'rdec')">
+            <input type="file" id="file-rdec" accept=".rsa" onchange="handleFile('rdec')">
+            <div class="drop-icon" data-icon="upload" data-size="30"></div><div class="drop-title">Upload file .rsa</div>
+            <div class="drop-sub">drag &amp; drop atau klik untuk pilih</div>
+          </div>
+          <div class="file-preview" id="preview-rdec">
+            <div class="file-icon" id="file-icon-rdec" data-icon="lock" data-size="22"></div>
+            <div class="file-info"><div class="file-name" id="file-name-rdec">—</div><div class="file-size" id="file-size-rdec">—</div></div>
+            <button class="file-remove" onclick="clearFile('rdec')" data-icon="x" data-size="16"></button>
+          </div>
+          <button class="btn-action btn-dec" id="btn-rdec" onclick="doDecryptRSA()"><span class="ic-label" data-icon="unlock" data-size="18"></span>Dekripsi &amp; Download</button>
+          <div class="progress-wrap" id="prog-rdec">
+            <div class="progress-label"><span id="prog-text-rdec">Memproses...</span><span id="prog-pct-rdec">0%</span></div>
+            <div class="progress-bar-bg"><div class="progress-bar-fill violet" id="prog-fill-rdec"></div></div>
+          </div>
+          <div class="result-box" id="result-rdec"></div>
+        </div>
+
+        <!-- RSA PANDUAN -->
+        <div id="panel-rsa-info" class="panel">
+          <div class="section-title">Cara Kerja Mode RSA</div>
+          <div class="section-sub">RSA adalah kriptografi <b>asimetris</b>: memakai dua kunci yang berbeda namun berpasangan. Kunci publik untuk mengunci, kunci privat untuk membuka. Apa yang dikunci kunci publik hanya bisa dibuka oleh kunci privat pasangannya.</div>
+
+          <div class="info-card">
+            <div class="info-card-title"><span class="ic-label" data-icon="key" data-size="18"></span>1. Membuat Pasangan Kunci</div>
+            <div class="info-card-body" style="margin-bottom:10px;">Kunci RSA dibangun dari dua bilangan prima besar. Inti keamanannya: mengalikan dua prima itu mudah, tetapi memecah hasilnya kembali menjadi faktor-faktor primanya nyaris mustahil untuk angka yang sangat besar.</div>
+            <div class="step"><div class="step-num">1</div><div class="step-text">Pilih dua bilangan <b>prima</b> besar acak, <code>p</code> dan <code>q</code> (di aplikasi ini masing-masing 512 atau 1024 bit).</div></div>
+            <div class="step"><div class="step-num">2</div><div class="step-text">Hitung modulus <code>n = p × q</code> dan nilai totient <code>φ(n) = (p−1)(q−1)</code>.</div></div>
+            <div class="step"><div class="step-num">3</div><div class="step-text">Tetapkan eksponen publik <code>e = 65537</code> (nilai standar yang cepat dan aman).</div></div>
+            <div class="step"><div class="step-num">4</div><div class="step-text">Hitung eksponen privat <code>d</code> sebagai invers <code>e</code> terhadap <code>φ(n)</code>, memakai algoritma Euclid yang diperluas.</div></div>
+            <div class="step"><div class="step-num">5</div><div class="step-text">Hasilnya: <b>kunci publik</b> <code>(e, n)</code> yang boleh disebar, dan <b>kunci privat</b> <code>(d, n)</code> yang wajib dirahasiakan.</div></div>
+          </div>
+
+          <div class="info-card">
+            <div class="info-card-title"><span class="ic-label" data-icon="lock" data-size="18"></span>2. Enkripsi &amp; Dekripsi</div>
+            <div class="info-card-body">
+              Pesan diperlakukan sebagai angka <code>m</code>, lalu:<br>
+              • Enkripsi (kunci publik): <code>c = mᵉ mod n</code><br>
+              • Dekripsi (kunci privat): <code>m = cᵈ mod n</code><br><br>
+              Karena <code>e</code> dan <code>d</code> saling berpasangan terhadap <code>φ(n)</code>, memangkatkan dua kali (oleh <code>e</code> lalu <code>d</code>) mengembalikan pesan semula. Tanpa mengetahui <code>p</code> dan <code>q</code>, nilai <code>d</code> tidak bisa dihitung, sehingga ciphertext tidak bisa dibuka.
+            </div>
+          </div>
+
+          <div class="info-card">
+            <div class="info-card-title"><span class="ic-label" data-icon="settings" data-size="18"></span>3. Mengapa Memakai Hybrid (RSA + AES)?</div>
+            <div class="info-card-body">
+              RSA hanya bisa mengenkripsi data yang lebih kecil dari <code>n</code>, dan prosesnya lambat untuk data besar. Maka file tidak dienkripsi langsung dengan RSA. Caranya: aplikasi membuat satu <b>kunci AES acak</b>, memakai AES yang cepat untuk mengunci isi file, lalu memakai <b>RSA</b> hanya untuk mengunci kunci AES tersebut. Pola ini disebut enkripsi hybrid dan persis dipakai pada HTTPS, PGP, serta SSH.
+            </div>
+          </div>
+
+          <div class="info-card">
+            <div class="info-card-title"><span class="ic-label" data-icon="package" data-size="18"></span>4. Isi File <code>.rsa</code></div>
+            <div class="info-card-body">
+              File hasil berisi, secara berurutan: penanda format, ukuran kunci, blok RSA (kunci AES yang terenkripsi), <code>IV</code> acak, lalu ciphertext AES. Nama file asli ikut dienkripsi di dalamnya sehingga otomatis pulih saat didekripsi.
+            </div>
+          </div>
+
+          <div class="info-card" style="border-color:rgba(156,170,94,0.3);">
+            <div class="info-card-title" style="color:var(--warning);"><span class="ic-label" data-icon="alert" data-size="18"></span>Catatan Penting</div>
+            <div class="info-card-body">Implementasi RSA di sini ditulis sendiri untuk tujuan <b>edukasi</b> — bagus untuk memahami dan mendemonstrasikan cara kerjanya, tetapi belum dikeraskan untuk penggunaan produksi (misalnya belum tahan terhadap timing attack). Jika kunci privat hilang, file tidak dapat dibuka kembali selamanya.</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- =================================================================
+         SECTION: MODE PASSWORD
+    ================================================================== -->
+    <div id="section-pwd" style="display:none;">
+      <div class="tabs">
+        <button class="tab active" data-tab="encrypt" onclick="switchTab('pwd','encrypt')">Enkripsi</button>
+        <button class="tab"        data-tab="decrypt" onclick="switchTab('pwd','decrypt')">Dekripsi</button>
+        <button class="tab"        data-tab="info"    onclick="switchTab('pwd','info')">Panduan</button>
+      </div>
+      <div class="card">
+
+        <!-- PWD ENKRIPSI -->
+        <div id="panel-pwd-encrypt" class="panel active">
+          <div class="section-title">Enkripsi File</div>
+          <div class="section-sub">Kunci file pakai <b style="color:var(--accent)">password</b>. Password yang sama dipakai untuk membuka.</div>
+          <div class="method-info cyan">
+            <span class="icon" data-icon="lock" data-size="24"></span>
+            <div><div class="mi-name">AES-256-GCM + PBKDF2</div>
+            <div class="mi-desc">Password diubah jadi kunci AES (200.000 iterasi). Simetris.</div></div>
+            <span class="mi-tag">Password</span>
+          </div>
+          <div class="section-label">Password</div>
+          <div class="pwd-wrap">
+            <input type="password" class="pwd-input" id="pass-penc" placeholder="Masukkan password..." oninput="onPwdInput()">
+            <button class="pwd-toggle" onclick="togglePwd('pass-penc',event)">lihat</button>
+          </div>
+          <div class="pwd-strength"><div class="pwd-strength-fill" id="pwd-strength-fill"></div></div>
+          <div class="pwd-hint" id="pwd-hint">Gunakan minimal 12 karakter, campuran huruf, angka &amp; simbol.</div>
+          <div class="section-label">File yang Akan Dienkripsi</div>
+          <div class="drop-zone" id="drop-penc" ondragover="handleDrag(event,'drop-penc')" ondragleave="handleDragLeave('drop-penc')" ondrop="handleDrop(event,'penc')">
+            <input type="file" id="file-penc" onchange="handleFile('penc')">
+            <div class="drop-icon" data-icon="upload" data-size="30"></div><div class="drop-title">Drag &amp; drop file ke sini</div>
+            <div class="drop-sub">atau klik untuk pilih · semua format didukung</div>
+          </div>
+          <div class="file-preview" id="preview-penc">
+            <div class="file-icon" id="file-icon-penc" data-icon="file" data-size="22"></div>
+            <div class="file-info"><div class="file-name" id="file-name-penc">—</div><div class="file-size" id="file-size-penc">—</div></div>
+            <button class="file-remove" onclick="clearFile('penc')" data-icon="x" data-size="16"></button>
+          </div>
+          <button class="btn-action btn-enc" id="btn-penc" onclick="doEncryptPwd()"><span class="ic-label" data-icon="lock" data-size="18"></span>Enkripsi &amp; Download</button>
+          <div class="progress-wrap" id="prog-penc">
+            <div class="progress-label"><span id="prog-text-penc">Memproses...</span><span id="prog-pct-penc">0%</span></div>
+            <div class="progress-bar-bg"><div class="progress-bar-fill" id="prog-fill-penc"></div></div>
+          </div>
+          <div class="result-box" id="result-penc"></div>
+        </div>
+
+        <!-- PWD DEKRIPSI -->
+        <div id="panel-pwd-decrypt" class="panel">
+          <div class="section-title">Dekripsi File</div>
+          <div class="section-sub">Buka file <b>.cvault</b> pakai password yang sama saat enkripsi.</div>
+          <div class="section-label">Password</div>
+          <div class="pwd-wrap">
+            <input type="password" class="pwd-input" id="pass-pdec" placeholder="Masukkan password...">
+            <button class="pwd-toggle" onclick="togglePwd('pass-pdec',event)">lihat</button>
+          </div>
+          <div style="height:16px;"></div>
+          <div class="section-label">File Terenkripsi (.cvault)</div>
+          <div class="drop-zone" id="drop-pdec" ondragover="handleDrag(event,'drop-pdec')" ondragleave="handleDragLeave('drop-pdec')" ondrop="handleDrop(event,'pdec')">
+            <input type="file" id="file-pdec" accept=".cvault" onchange="handleFile('pdec')">
+            <div class="drop-icon" data-icon="upload" data-size="30"></div><div class="drop-title">Upload file .cvault</div>
+            <div class="drop-sub">drag &amp; drop atau klik untuk pilih</div>
+          </div>
+          <div class="file-preview" id="preview-pdec">
+            <div class="file-icon" id="file-icon-pdec" data-icon="lock" data-size="22"></div>
+            <div class="file-info"><div class="file-name" id="file-name-pdec">—</div><div class="file-size" id="file-size-pdec">—</div></div>
+            <button class="file-remove" onclick="clearFile('pdec')" data-icon="x" data-size="16"></button>
+          </div>
+          <button class="btn-action btn-dec" id="btn-pdec" onclick="doDecryptPwd()"><span class="ic-label" data-icon="unlock" data-size="18"></span>Dekripsi &amp; Download</button>
+          <div class="progress-wrap" id="prog-pdec">
+            <div class="progress-label"><span id="prog-text-pdec">Memproses...</span><span id="prog-pct-pdec">0%</span></div>
+            <div class="progress-bar-bg"><div class="progress-bar-fill" id="prog-fill-pdec"></div></div>
+          </div>
+          <div class="result-box" id="result-pdec"></div>
+        </div>
+
+        <!-- PWD PANDUAN -->
+        <div id="panel-pwd-info" class="panel">
+          <div class="section-title">Cara Kerja Mode Password</div>
+          <div class="section-sub">Mode ini memakai kriptografi <b>simetris</b>: satu rahasia yang sama (password) dipakai untuk mengunci dan membuka. Tidak ada kunci publik/privat — cukup ingat passwordnya.</div>
+
+          <div class="info-card">
+            <div class="info-card-title"><span class="ic-label" data-icon="key" data-size="18"></span>1. Password Menjadi Kunci (PBKDF2)</div>
+            <div class="info-card-body" style="margin-bottom:10px;">Password berupa teks tidak bisa langsung dipakai sebagai kunci AES. Maka diubah dulu lewat fungsi <code>PBKDF2</code>:</div>
+            <div class="step"><div class="step-num">1</div><div class="step-text">Gabungkan password dengan <b>salt</b> acak 16 byte, lalu olah <code>PBKDF2</code> sebanyak <b>200.000 iterasi</b> dengan SHA-256.</div></div>
+            <div class="step"><div class="step-num">2</div><div class="step-text">Hasilnya adalah kunci <b>AES-256</b>. Salt membuat password yang kebetulan sama tetap menghasilkan kunci berbeda di tiap file.</div></div>
+            <div class="info-card-body" style="margin-top:6px;">Iterasi yang sengaja dibuat banyak membuat percobaan menebak password satu per satu (brute force) menjadi sangat lambat dan mahal.</div>
+          </div>
+
+          <div class="info-card">
+            <div class="info-card-title"><span class="ic-label" data-icon="lock" data-size="18"></span>2. Enkripsi dengan AES-256-GCM</div>
+            <div class="step"><div class="step-num">1</div><div class="step-text">Isi file dikunci dengan AES-256 mode <b>GCM</b> memakai <code>IV</code> (angka acak 12 byte) yang unik tiap enkripsi.</div></div>
+            <div class="step"><div class="step-num">2</div><div class="step-text">GCM sekaligus membuat tanda keaslian, sehingga otomatis <b>mendeteksi</b> jika file diubah atau password yang dimasukkan salah — dekripsi akan gagal, bukan menghasilkan data sampah.</div></div>
+            <div class="info-card-body" style="margin-top:6px;">File hasil <code>.cvault</code> berisi: penanda format, salt, <code>IV</code>, lalu ciphertext. Salt dan <code>IV</code> tidak rahasia sehingga aman disimpan bersama file.</div>
+          </div>
+
+          <div class="info-card">
+            <div class="info-card-title"><span class="ic-label" data-icon="compare" data-size="18"></span>3. Simetris vs Asimetris</div>
+            <div class="info-card-body" style="margin-bottom:10px;">Perbedaan inti antara Mode Password dan Mode RSA:</div>
+            <div class="cmp">
+              <div class="cmp-col rsa"><h4>RSA (asimetris)</h4><ul>
+                <li>dua kunci: publik &amp; privat</li>
+                <li>kunci publik boleh disebar bebas</li>
+                <li>cocok untuk mengirim ke orang lain</li>
+                <li>lebih lambat &amp; kompleks</li>
+              </ul></div>
+              <div class="cmp-col pwd"><h4>Password (simetris)</h4><ul>
+                <li>satu rahasia yang sama</li>
+                <li>password wajib dirahasiakan</li>
+                <li>cocok untuk mengamankan file sendiri</li>
+                <li>cepat &amp; sederhana</li>
+              </ul></div>
+            </div>
+          </div>
+
+          <div class="info-card" style="border-color:rgba(156,170,94,0.3);">
+            <div class="info-card-title" style="color:var(--warning);"><span class="ic-label" data-icon="alert" data-size="18"></span>Catatan Penting</div>
+            <div class="info-card-body">Tidak ada fitur "lupa password". Jika password hilang, file tidak dapat dibuka kembali. Kekuatan enkripsi sepenuhnya mengikuti kekuatan password yang dipilih — gunakan password yang panjang dan tidak mudah ditebak.</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <footer>CryptoVault · RSA-2048+AES Hybrid &amp; AES-256-GCM Password<br>Berjalan sepenuhnya di browser — aman untuk GitHub Pages.</footer>
+  </div>
+
+  <script type="module" src="assets/js/main.js"></script>
+</body>
+</html>
